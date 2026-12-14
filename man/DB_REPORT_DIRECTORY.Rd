@@ -10,8 +10,8 @@ Character path, output/model/4.0.0 for the current model version.
 DB_REPORT_DIRECTORY
 }
 \description{
-Parent directory for dated model reports, relative to the project working directory.
-Individual report functions accept export_directory to override this default.
+Default directory for the HTML report and graphs, relative to the working
+directory. Set \code{output_directory} in \code{\link[=ros_generate_documentation]{ros_generate_documentation()}} to change it.
 }
 \examples{
 DB_REPORT_DIRECTORY

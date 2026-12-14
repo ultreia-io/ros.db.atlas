@@ -7,7 +7,7 @@
 ros_apply_comments(
   apply = FALSE,
   config_file = "ros-db.yaml",
-  root_directory = DB_METADATA_DIRECTORY
+  input_directory = DB_METADATA_DIRECTORY
 )
 }
 \arguments{
@@ -16,7 +16,8 @@ TRUE executes all generated statements in one transaction using a writable conne
 
 \item{config_file}{YAML connection file; defaults to ros-db.yaml.}
 
-\item{root_directory}{Metadata CSV directory; defaults to models/4.0.0.}
+\item{input_directory}{Directory containing the five metadata CSV files.
+Defaults to \link{DB_METADATA_DIRECTORY}.}
 }
 \value{
 A character vector of generated SQL statements, also returned when applied.

@@ -7,7 +7,9 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-## Packaged resources
+Download the PostgreSQL connection template, code-list links and report templates supplied with `ros.db.atlas`.
+
+## Downloads
 
 ```{r download, echo=FALSE, results='asis'}
 # Read the installed package version for the archive name.
@@ -47,6 +49,6 @@ knitr::kable(resources, format = "pipe")
 
 The tracked snapshot lives under `models/4.0.0/` in the repository.
 
-The schema, table, and column CSVs carry the descriptions. The key CSVs and `dependencies.csv` describe relationships.
+The schema, table, and column CSVs carry the descriptions. The report uses the primary and foreign keys to show relationships between tables.
 
-Use [Getting started](atlas.html) to update the snapshot and [ROS reports](reports.html) to render it.
+Use [Guide 01 - Document the ROS database](https://ultreia-io.github.io/ros.db.atlas/articles/guide-01-document-a-database.html) to update the snapshot and [Guide 02 - Generate ROS database documentation](https://ultreia-io.github.io/ros.db.atlas/articles/guide-02-generate-database-documentation.html) to render it.

@@ -11,7 +11,9 @@ DB_METADATA_DIRECTORY
 }
 \description{
 Directory containing the extracted CSV files, relative to the project working directory.
-Individual metadata functions accept root_directory to override this default.
+Set \code{output_directory} in \code{\link[=ros_extract_metadata]{ros_extract_metadata()}} to save the CSV files
+elsewhere. Use that directory as \code{input_directory} in \code{\link[=ros_apply_comments]{ros_apply_comments()}},
+\code{\link[=ros_db_metadata_create]{ros_db_metadata_create()}} and \code{\link[=ros_generate_documentation]{ros_generate_documentation()}}.
 }
 \examples{
 DB_METADATA_DIRECTORY

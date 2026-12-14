@@ -15,9 +15,8 @@ connect_to_ros(config_file = "ros-db.yaml", read_only = TRUE)
 An open DBI connection. The caller owns it and must disconnect it.
 }
 \description{
-Use db.tools to resolve YAML !env values and create an RPostgres connection.
-}
-\details{
-Set the password in the session before connecting. The connection is closed if setting
-the transaction policy fails. This function never stores the password.
+\code{\link[db.tools:db_connect_from_yaml]{db.tools::db_connect_from_yaml()}} opens the connection and resolves YAML
+\code{!env} entries. If a referenced variable is unset or empty, db.tools prompts
+for its value and reuses the answer for the rest of the R session.
+The connection is closed if setting the transaction policy fails.
 }

@@ -9,55 +9,58 @@ Each R file groups public functions above the helpers that implement them.
 | File                     | Responsibility                                           |
 |--------------------------|----------------------------------------------------------|
 | `database.R`             | Connection settings, metadata extraction, and comments.  |
-| `metadata.R`             | Domain metadata models and dependency selection.         |
+| `metadata.R`             | Complete ROS model built from the five CSV files.         |
 | `reports.R`              | ROS reports, graph presentation, and relationship links. |
 | `ros.db.atlas-package.R` | Package help, shared settings, and load-time setup.      |
 
 ## Editable metadata
 
-Keep `models/4.0.0/` in Git. It records the descriptions, keys, and dependencies shared by the ROS reports.
+Keep `models/4.0.0/` in Git. It records the descriptions, keys, and dependencies used by the report and gear graphs.
 
-The Getting started guide covers extraction, editing, and applying descriptions to PostgreSQL.
+Use [Guide 01](https://ultreia-io.github.io/ros.db.atlas/articles/guide-01-document-a-database.html) to refresh the CSV files from PostgreSQL. Review the diff before committing the snapshot.
 
-Local connection files, generated reports, and SQL exports stay in ignored paths.
+Use [Guide 02](https://ultreia-io.github.io/ros.db.atlas/articles/guide-02-generate-database-documentation.html) to render the snapshot in `output/model/4.0.0/`. This report is separate from the package website.
+
+Keep `ros-db.yaml`, generated reports and SQL exports out of Git.
 
 ## Local verification
 
-From the package root, with development dependencies, Pandoc, and LaTeX installed, run the shared workflow.
+Run from the package root with development dependencies, Pandoc and LaTeX installed.
 
 ```sh
 Rscript tools/check.R
 ```
 
-It regenerates help, checks the archive with `--as-cran`, and builds the package website.
+This generates documentation, runs tests, checks the archive with `--as-cran` and builds the website.
 
-Local and CI checks share the CRAN mirror configuration in `tools/check.Renviron`.
+Local and CI checks share the CRAN mirror settings in `tools/check.Renviron`.
 
-Build checks Linux, macOS, and Windows. Linux release coverage comes from the runnable documentation.
+**R-CMD-check (Linux R-release)** checks pushes to `develop` and `feature/**` and reports coverage from `develop` to Codecov.
+
+Run **R-CMD-check (All platforms)** to check the same Linux-built archive on Linux R-devel, macOS, and Windows.
 
 Archives and check output stay in `build/`.
 
+See [CI workflows](https://github.com/ultreia-io/ros.db.atlas/blob/develop/.github/CI.md) for triggers, artifacts and the release sequence.
+
 ## Website
 
-Build the package website and its versioned download archive from the package root.
+Website builds use `pkgdown` and `zip`, declared in `Config/Needs/website`.
 
-```r
-# Prepare downloads of the packaged connection template and report resources.
-source("tools/prepare-site-assets.R")
-# Build the package website.
-pkgdown::build_site()
+Run this command from the package root to build the website by itself.
+
+```sh
+Rscript tools/build-site.R
 ```
-
-Use the ROS report functions separately to render the tracked metadata into `output/model/4.0.0/`.
 
 ## GitHub release
 
 1. Set the release version in `DESCRIPTION` and finalize the matching `NEWS.md` heading.
-2. Run local checks, then commit and push the release changes on `develop`.
-3. Run **Actions → Start Release** on `develop` to open the release pull request.
-4. Wait for the checks to pass, then merge the pull request into `main`.
+2. Run the local checks, then commit and push the release changes on `develop`.
+3. Run **Actions → Release - Start** on `develop` to open a release pull request.
+4. Wait for its checks to pass, then merge the pull request into `main`.
 
-**Publish Release** checks the merge commit and publishes its archive, checksum, and website.
+**Release - Finish** verifies the merged files, publishes the checked archive and checksum, reports coverage, and deploys the website.
 
 ## License
 
