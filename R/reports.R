@@ -1,69 +1,96 @@
 #' Generate the complete ROS 4.0.0 documentation site
 #'
-#' Render ALL, LL, PS, PL and GN reports from the saved metadata, then rebuild navigation indexes.
-#'
-#' Reads models/4.0.0 without connecting to PostgreSQL. Writes dated reports beneath
-#' output/model/4.0.0 and replaces indexes in that tree. Reusing a date replaces its reports.
+#' Render all ROS tables and their directly referenced code lists in
+#' `index.html` inside `output_directory`. [ros_db_metadata_create()] selects the
+#' tables. Choosing graphs does not change the tables in the report.
+#' The date labels the report.
 #' R Markdown, Pandoc and htmlwidgets dependencies must be available.
 #'
 #' @param date Character scalar in YYYY-MM-DD format. Defaults to DEFAULT_TIME_STAMP,
 #' which is set to the current date when the package is loaded.
-#' @return A list of the five generated report paths invisibly, in ALL, LL, PS, PL, GN order.
+#' @param graph_schemas Character vector of schemas to graph. Defaults to the four
+#'   fishing gear schemas. Gear graphs also show related tables from `ros_meta`
+#'   and `ros_common`. Use `character()` to generate the report by itself.
+#' @param input_directory Directory containing the five metadata CSV files.
+#'   Defaults to [DB_METADATA_DIRECTORY].
+#' @param output_directory Directory for the HTML report, graphs and supporting
+#'   files. Defaults to [DB_REPORT_DIRECTORY] and is created if needed.
+#' @return A list containing the generated model page path, invisibly.
 #' @export
-ros_generate_documentation <- function(date = DEFAULT_TIME_STAMP) {
+ros_generate_documentation <- function(
+    date = DEFAULT_TIME_STAMP,
+    graph_schemas = setdiff(ROS_SCHEMAS$ALL, c("ros_meta", "ros_common")),
+    input_directory = DB_METADATA_DIRECTORY,
+    output_directory = DB_REPORT_DIRECTORY) {
   if (length(date) != 1L || is.na(date) ||
       !grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", date) || is.na(as.Date(date))) {
     stop("The report date must use YYYY-MM-DD.")
   }
-  reports <- lapply(c("ALL", "LL", "PS", "PL", "GN"), function(domain) {
-    ros_db_metadata_generate_report(domain, timestamp = date)
-  })
-  db.atlas::generate_report_indexes(DB_REPORT_DIRECTORY,
-                                          title = "IOTC ROS database 4.0.0",
-                                          exclude_directories = "graph-assets")
-  invisible(reports)
+  if (!is.character(graph_schemas) || anyNA(graph_schemas) || any(!nzchar(graph_schemas))) {
+    stop("`graph_schemas` must be a character vector of schema names.", call. = FALSE)
+  }
+  model <- ros_db_metadata_create(input_directory = input_directory)
+  unknown_schemas <- setdiff(graph_schemas, db.atlas::model_schemas(model)$schema)
+  if (length(unknown_schemas)) {
+    stop("Unknown graph schemas: ", paste(unknown_schemas, collapse = ", "), call. = FALSE)
+  }
+  report <- ros_render_report(model, date, unique(graph_schemas), output_directory)
+  invisible(list(report))
 }
 
-#' Render one ROS domain report and its dependency graphs
-#'
-#' Build a domain model from saved CSV metadata and render it with the IOTC presentation.
-#'
-#' Writes the domain HTML report, its dependency graphs and branding assets beneath
-#' export_directory/timestamp. Existing files with the same names are replaced.
-#' No database connection is opened. Call ros_generate_documentation() for all domains and indexes.
-#'
-#' @param domain Character scalar: ALL, LL, PS, PL or GN.
-#' @param version Model version; only 4.0.0 is accepted.
-#' @param timestamp Generation-date label used in the report title and output subdirectory.
-#' Defaults to DEFAULT_TIME_STAMP, captured when the package is loaded.
-#' @param root_directory Metadata CSV directory; defaults to models/4.0.0.
-#' @param export_directory Parent output directory; defaults to output/model/4.0.0.
-#' @return The generated report path invisibly.
-#' @export
-ros_db_metadata_generate_report <- function(domain, version = IOTC_ROS,
-                                            timestamp = DEFAULT_TIME_STAMP,
-                                            root_directory = DB_METADATA_DIRECTORY,
-                                            export_directory = DB_REPORT_DIRECTORY) {
-  model <- ros_db_metadata_create(domain, version, root_directory, remove_unused_tables = TRUE)
-  report_suffix <- if (domain == "ALL") "" else paste0("_", domain)
-  domain_schemas <- setdiff(ROS_SCHEMAS[[domain]], c("ros_meta", "ros_common"))
-  graph_files <- setNames(
-    sprintf("ROS_database%s_dependencies_%s.html", report_suffix, domain_schemas),
-    domain_schemas
-  )
-  config <- db.atlas::atlas_report_config(
-    title = sprintf("IOTC ROS Database (version: %s %s)", version, timestamp),
-    abstract = paste0("This document describes the ROS database tables",
-                      if (domain == "ALL") "." else sprintf(" used by the %s domain.", domain)),
+ros_render_report <- function(model, date, graph_schemas, output_directory) {
+  schemas <- db.atlas::model_schemas(model)$schema
+  graph_files <- setNames(sprintf("ROS_database_dependencies_%s.html", schemas), schemas)
+  selected_graphs <- graph_files[graph_schemas]
+  config <- ros_report_config(date, selected_graphs, output_directory)
+  dir.create(config$output_directory, recursive = TRUE, showWarnings = FALSE)
+  shared_schemas <- c("ros_meta", "ros_common")
+  gear_schemas <- setdiff(ROS_SCHEMAS$ALL, shared_schemas)
+  for (schema_name in graph_schemas) {
+    graph_config <- config
+    included_schemas <- schema_name
+    graph_label <- schema_name
+    if (schema_name %in% gear_schemas) {
+      included_schemas <- c(shared_schemas, schema_name)
+      graph_config$graph_entry_point <- "ros_common.observation_dataset.id"
+      graph_config$graph_standalone_tables <- paste0("ros_meta.", c(
+        "observer", "observer_accreditation", "observer_identifier_mapping",
+        "contact", "focal_point", "vessel", "vessel_licensed_target_species"
+      ))
+      graph_config$schema_colors <- setNames(c("lightgray", "lightblue", "orange"), included_schemas)
+      graph_label <- paste("Gear", toupper(sub("^ros_", "", schema_name)))
+    }
+    graph_config$title <- sprintf(
+      "IOTC ROS Database dependency graph (version: %s %s) - %s",
+      IOTC_ROS, date, graph_label
+    )
+    graph_file <- file.path(config$output_directory, graph_files[[schema_name]])
+    htmlwidgets::saveWidget(
+      db.atlas::dependency_graph(model, graph_config, schemas = included_schemas),
+      graph_file,
+      title = graph_config$title,
+      selfcontained = FALSE,
+      libdir = "graph-assets"
+    )
+  }
+  report <- db.atlas::render_schema_report(model, config, timestamp = Sys.time())
+  stale_graphs <- setdiff(graph_files, selected_graphs)
+  if (length(stale_graphs)) unlink(file.path(config$output_directory, stale_graphs))
+  invisible(report)
+}
+
+ros_report_config <- function(date, graph_files, output_directory) {
+  db.atlas::atlas_report_config(
+    title = sprintf("IOTC ROS Database (version: %s %s)", IOTC_ROS, date),
+    abstract = "This document describes the ROS database tables.",
     author = "IOTC Secretariat <IOTC-Secretariat@fao.org>",
     logo = system.file("templates", "IOTC_with_text.png",
                           package = "ros.db.atlas", mustWork = TRUE),
-    schemas = unique(c(ROS_SCHEMAS[[domain]], ROS_SCHEMAS$CODE_LIST)),
-    schema_groups = list(ROS = ROS_SCHEMAS[[domain]], `Reference data` = ROS_SCHEMAS$CODE_LIST),
+    schema_groups = list(ROS = ROS_SCHEMAS$ALL, `Reference data` = ROS_SCHEMAS$CODE_LIST),
     schema_colors = ros_report_colors,
     schema_graph_links = graph_files,
-    filename_prefix = paste0("ROS_database", report_suffix),
-    output_directory = file.path(export_directory, timestamp),
+    filename_prefix = "index",
+    output_directory = output_directory,
     link_type = ros_link_to_type,
     link_url = ros_link_to_url,
     domain_labels = c(ros_meta = "ROS metadata", ros_common = "ROS common"),
@@ -76,30 +103,6 @@ ros_db_metadata_generate_report <- function(domain, version = IOTC_ROS,
                           package = "ros.db.atlas", mustWork = TRUE)
     )
   )
-  report <- db.atlas::render_schema_report(model, config, timestamp = Sys.time())
-  for (schema_name in domain_schemas) {
-    graph_config <- config
-    graph_config$schemas <- c("ros_meta", "ros_common", schema_name)
-    graph_config$graph_entry_point <- "ros_common.observation_dataset.id"
-    graph_config$graph_standalone_tables <- paste0("ros_meta.", c(
-      "observer", "observer_accreditation", "observer_identifier_mapping",
-      "contact", "focal_point", "vessel", "vessel_licensed_target_species"
-    ))
-    graph_config$schema_colors <- setNames(c("lightgray", "lightblue", "orange"), graph_config$schemas)
-    graph_config$title <- sprintf(
-      "IOTC ROS Database dependency graph (version: %s %s) - Domain %s",
-      version, timestamp, toupper(sub("^ros_", "", schema_name))
-    )
-    graph_file <- file.path(config$output_directory, graph_files[[schema_name]])
-    htmlwidgets::saveWidget(
-      db.atlas::dependency_graph(model, graph_config),
-      graph_file,
-      title = graph_config$title,
-      selfcontained = FALSE,
-      libdir = "graph-assets"
-    )
-  }
-  invisible(report)
 }
 
 #' Classify one relationship target for display
