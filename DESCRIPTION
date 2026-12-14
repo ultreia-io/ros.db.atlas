@@ -14,10 +14,10 @@ URL: https://ultreia-io.github.io/ros.db.atlas/,
 BugReports: https://github.com/ultreia-io/ros.db.atlas/issues
 Encoding: UTF-8
 Depends: R (>= 4.0.0)
-Imports: askpass, data.table, DBI, db.tools (>= 0.2.0), db.atlas (>= 0.3.0),
+Imports: askpass, data.table, DBI, db.tools (>= 0.2.0), db.atlas (>= 0.4.0),
     htmlwidgets, RPostgres, stringr, yaml
 Suggests: knitr, rmarkdown
-Remotes: ultreia-io/db.tools@*release, ultreia-io/db.atlas
+Remotes: ultreia-io/db.tools@*release, ultreia-io/db.atlas@*release
 VignetteBuilder: knitr
 Roxygen: list(markdown = TRUE)
 Config/Needs/coverage: covr, xml2
