@@ -24,3 +24,5 @@
 /build/
 /pkgdown/assets/
 /vignettes/*.html
+/.github/*.md
+!/.github/CI.md

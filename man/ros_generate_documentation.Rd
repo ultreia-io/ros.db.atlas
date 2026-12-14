@@ -4,20 +4,34 @@
 \alias{ros_generate_documentation}
 \title{Generate the complete ROS 4.0.0 documentation site}
 \usage{
-ros_generate_documentation(date = DEFAULT_TIME_STAMP)
+ros_generate_documentation(
+  date = DEFAULT_TIME_STAMP,
+  graph_schemas = setdiff(ROS_SCHEMAS$ALL, c("ros_meta", "ros_common")),
+  input_directory = DB_METADATA_DIRECTORY,
+  output_directory = DB_REPORT_DIRECTORY
+)
 }
 \arguments{
 \item{date}{Character scalar in YYYY-MM-DD format. Defaults to DEFAULT_TIME_STAMP,
 which is set to the current date when the package is loaded.}
+
+\item{graph_schemas}{Character vector of schemas to graph. Defaults to the four
+fishing gear schemas. Gear graphs also show related tables from \code{ros_meta}
+and \code{ros_common}. Use \code{character()} to generate the report by itself.}
+
+\item{input_directory}{Directory containing the five metadata CSV files.
+Defaults to \link{DB_METADATA_DIRECTORY}.}
+
+\item{output_directory}{Directory for the HTML report, graphs and supporting
+files. Defaults to \link{DB_REPORT_DIRECTORY} and is created if needed.}
 }
 \value{
-A list of the five generated report paths invisibly, in ALL, LL, PS, PL, GN order.
+A list containing the generated model page path, invisibly.
 }
 \description{
-Render ALL, LL, PS, PL and GN reports from the saved metadata, then rebuild navigation indexes.
-}
-\details{
-Reads models/4.0.0 without connecting to PostgreSQL. Writes dated reports beneath
-output/model/4.0.0 and replaces indexes in that tree. Reusing a date replaces its reports.
+Render all ROS tables and their directly referenced code lists in
+\code{index.html} inside \code{output_directory}. \code{\link[=ros_db_metadata_create]{ros_db_metadata_create()}} selects the
+tables. Choosing graphs does not change the tables in the report.
+The date labels the report.
 R Markdown, Pandoc and htmlwidgets dependencies must be available.
 }

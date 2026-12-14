@@ -2,31 +2,28 @@
 % Please edit documentation in R/metadata.R
 \name{ros_db_metadata_create}
 \alias{ros_db_metadata_create}
-\title{Build the offline metadata model for one ROS domain}
+\title{Build the ROS model with directly referenced code lists}
 \usage{
 ros_db_metadata_create(
-  domain,
   version = IOTC_ROS,
-  root_directory = DB_METADATA_DIRECTORY,
-  remove_unused_tables = FALSE
+  input_directory = DB_METADATA_DIRECTORY
 )
 }
 \arguments{
-\item{domain}{Character scalar: ALL, LL, PS, PL or GN; case-sensitive.}
+\item{version}{ROS model version. Only \verb{4.0.0} is supported.}
 
-\item{version}{Model version; only 4.0.0 is accepted. Defaults to IOTC_ROS.}
-
-\item{root_directory}{Metadata CSV directory; defaults to models/4.0.0.}
-
-\item{remove_unused_tables}{Logical flag, FALSE by default. If TRUE and dependencies.csv exists,
-retain only table identifiers listed in that file.}
+\item{input_directory}{Directory containing the five metadata CSV files.
+Defaults to \link{DB_METADATA_DIRECTORY}.}
 }
 \value{
-A dbschema_model with domain and version attributes.
+A \code{dbschema_model} with the ROS version in its \code{version} attribute.
 }
 \description{
-Read the saved snapshot and select domain schemas plus configured reference schemas.
+Keep every table in a \verb{ros_*} schema. Include a \verb{refs_*} table only when
+a foreign key on a ROS table points directly to it. References between
+code lists do not bring additional tables into the model.
 }
 \details{
-No database connection is opened. Without dependencies.csv, pruning is not performed.
+The selection runs in memory and leaves the five CSV files saved by
+\code{\link[=ros_extract_metadata]{ros_extract_metadata()}} unchanged.
 }

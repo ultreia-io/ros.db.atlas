@@ -16,20 +16,15 @@
 #' @export
 IOTC_ROS <- "4.0.0"
 
-#' Schemas included in each ROS report domain
+#' Schemas in the ROS database report
 #'
-#' ALL includes every ROS gear. LL, PS, PL and GN include shared schemas and their own gear.
-#' CODE_LIST lists the reference schemas added to every domain model.
-#' @format Named list of character vectors: ALL, LL, PS, PL, GN and CODE_LIST.
+#' @format A list of two character vectors. `ALL` contains the shared and
+#'   fishing gear schemas. `CODE_LIST` contains the reference schemas.
 #' @examples
-#' ROS_SCHEMAS$LL
+#' ROS_SCHEMAS$ALL
 #' @export
 ROS_SCHEMAS <- list(
   ALL = c("ros_meta", "ros_common", "ros_ps", "ros_ll", "ros_pl", "ros_gn"),
-  LL = c("ros_meta", "ros_common", "ros_ll"),
-  PS = c("ros_meta", "ros_common", "ros_ps"),
-  PL = c("ros_meta", "ros_common", "ros_pl"),
-  GN = c("ros_meta", "ros_common", "ros_gn"),
   CODE_LIST = c("refs_admin", "refs_biology", "refs_data", "refs_fishery",
                 "refs_fishery_config", "refs_gis", "refs_meta")
 )
@@ -46,7 +41,9 @@ DEFAULT_TIME_STAMP <- format(Sys.Date(), "%Y-%m-%d")
 #' Saved metadata directory
 #'
 #' Directory containing the extracted CSV files, relative to the project working directory.
-#' Individual metadata functions accept root_directory to override this default.
+#' Set `output_directory` in [ros_extract_metadata()] to save the CSV files
+#' elsewhere. Use that directory as `input_directory` in [ros_apply_comments()],
+#' [ros_db_metadata_create()] and [ros_generate_documentation()].
 #' @format Character path, models/4.0.0 for the current model version.
 #' @examples
 #' DB_METADATA_DIRECTORY
@@ -55,8 +52,8 @@ DB_METADATA_DIRECTORY <- file.path("models", IOTC_ROS)
 
 #' Generated ROS model documentation directory
 #'
-#' Parent directory for dated model reports, relative to the project working directory.
-#' Individual report functions accept export_directory to override this default.
+#' Default directory for the HTML report and graphs, relative to the working
+#' directory. Set `output_directory` in [ros_generate_documentation()] to change it.
 #' @format Character path, output/model/4.0.0 for the current model version.
 #' @examples
 #' DB_REPORT_DIRECTORY
@@ -87,11 +84,7 @@ ROS_CODE_LIST_URLS <- fread(system.file("config", "ros-code-list-urls.csv",
 # Internal helpers
 
 # Register data.table column names for R CMD check.
-utils::globalVariables(c(
-  "schema", "table", "table_id", "target_schema", "target_table",
-  "target_table_id", "usage_table_id", "outer_dependency",
-  "direct_dependency", "outer_transitive_dependency", "codelist", "codelist_url"
-))
+utils::globalVariables(c("codelist", "codelist_url"))
 
 #' Initialise the session report date
 #'

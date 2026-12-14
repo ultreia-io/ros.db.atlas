@@ -4,10 +4,16 @@
 \alias{ros_extract_metadata}
 \title{Extract the ROS 4.0.0 database metadata}
 \usage{
-ros_extract_metadata(config_file = "ros-db.yaml")
+ros_extract_metadata(
+  config_file = "ros-db.yaml",
+  output_directory = DB_METADATA_DIRECTORY
+)
 }
 \arguments{
-\item{config_file}{YAML connection file; defaults to ros-db.yaml. Set its password first.}
+\item{config_file}{YAML connection file; defaults to ros-db.yaml.}
+
+\item{output_directory}{Directory in which to write the five CSV files.
+Defaults to \link{DB_METADATA_DIRECTORY}. The directory is created if needed.}
 }
 \value{
 The five-component extracted metadata list invisibly.
@@ -17,6 +23,6 @@ Read PostgreSQL catalog metadata for the configured ROS and reference schemas.
 }
 \details{
 Uses a managed read-only connection and never modifies database data or comments.
-Writes or replaces the five metadata CSV files and dependencies.csv in models/4.0.0.
+Writes or replaces the five metadata CSV files in \code{output_directory}.
 Apply edited CSV descriptions before re-extracting, because extraction overwrites them.
 }

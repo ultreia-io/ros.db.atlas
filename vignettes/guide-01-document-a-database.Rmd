@@ -1,0 +1,216 @@
+---
+title: "Guide 01 - Document the ROS database"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Guide 01 - Document the ROS database}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+> Export the ROS 4.0.0 database metadata to CSV, edit a table description and write the reviewed comments back to PostgreSQL.
+
+In calls to `ros.db.atlas` functions, the examples name each argument so you can see what it controls. In your own code, you can usually omit these names when you pass the arguments in the order shown.
+
+## 0. Prerequisites
+
+- Install `ros.db.atlas` (see [Installation](https://ultreia-io.github.io/ros.db.atlas/#installation)).
+- Use a PostgreSQL account that can read the ROS 4.0.0 schemas and update comments on the objects you want to document.
+- Start R in a writable directory where you want to keep the metadata.
+
+## 1. Configure the PostgreSQL connection
+
+> Tell the ROS functions which database to use.
+
+Load the package.
+
+```{r load-package, eval=FALSE}
+library(ros.db.atlas)
+```
+
+The first time you connect, create `ros-db.yaml` in your working directory. You can reuse it in future R sessions. If you already have this file, skip to [section 2](#extract-the-database-metadata).
+
+Copy the connection template supplied with the package.
+
+```{r copy-template, eval=FALSE}
+file.copy(
+  from = system.file(
+    "config",
+    "ros-db.example.yaml",
+    package = "ros.db.atlas"
+  ),
+  to = "ros-db.yaml",
+  overwrite = FALSE
+)
+```
+
+Open `ros-db.yaml` to see the default settings.
+
+```yaml
+host: localhost
+port: 5432
+dbname: REPLACE_WITH_ROS_4_DATABASE_NAME
+user: REPLACE_WITH_DATABASE_USER
+password: !env IOTC_ROS_DB_PASSWORD
+client_encoding: UTF8
+```
+
+Set `host`, `port`, `dbname` and `user` to match your PostgreSQL connection, then save the file.
+
+Keep the `!env` entry. If `IOTC_ROS_DB_PASSWORD` is unset or empty, enter the password when prompted. The same R session reuses it.
+
+## 2. Extract the database metadata
+
+> Save a local copy of the descriptions, keys and relationships.
+
+Run `ros_extract_metadata()` to extract the database metadata into five CSV files. By default, the files are saved in `models/<ros-version>/`.
+
+**Existing CSV files with the same names will be overwritten.**
+
+```{r extract, eval=FALSE}
+ros_extract_metadata()
+```
+
+The function opens a read-only connection, selects the ROS and reference schemas and writes these files.
+
+```text
+models/
+└── 4.0.0/
+    ├── schemas_description.csv
+    ├── tables_columns.csv
+    ├── tables_description.csv
+    ├── tables_foreign_keys.csv
+    └── tables_primary_keys.csv
+```
+
+To save the files elsewhere, set `output_directory` in `ros_extract_metadata()`. Use the same directory as `input_directory` in `ros_apply_comments()` when you preview or apply the comments.
+
+These five files serve two purposes.
+
+- To document the PostgreSQL database, edit the descriptions of schemas, tables and columns in the first three files.
+- To generate the HTML report, `ros.db.atlas` combines those descriptions with the primary and foreign keys in the last two files (see [Guide 02](https://ultreia-io.github.io/ros.db.atlas/articles/guide-02-generate-database-documentation.html)).
+
+## 3. Edit the descriptions
+
+> Describe what a schema, table or column represents.
+
+Open the three CSV files in `models/4.0.0/`. Each table below shows one row from the corresponding file. Edit only the `description` column.
+
+Keep all translations in the same `description` cell. Start each translation with a two-letter language code in uppercase, such as `[EN]` for English or `[FR]` for French.
+
+**Insert a line break within the cell each time you switch languages.** For example, enter these two lines in the description of the `id` column in `ros_common.observation_dataset`.
+
+```text
+[EN] Unique identifier of the observation dataset.
+[FR] Identifiant unique du jeu de données d’observation.
+```
+
+If you edit the CSV in a text editor, enclose both lines together in one pair of double quotes.
+
+PostgreSQL stores both translations in one comment. The HTML report displays the same description with a badge for each language.
+
+<span class="badge bg-primary" style="background-color: #116bac !important; color: white; padding: 0.25em 0.5em; border-radius: 0.35em;">EN</span> Unique identifier of the observation dataset.<br>
+<span class="badge bg-secondary" style="background-color: #6c757d !important; color: white; padding: 0.25em 0.5em; border-radius: 0.35em;">FR</span> Identifiant unique du jeu de données d’observation.
+
+### 3.1 Describe a schema
+
+In `schemas_description.csv`, explain what the `ros_common` schema contains.
+
+<table class="table">
+  <thead><tr><th scope="col">schema</th><th scope="col">description</th></tr></thead>
+  <tbody><tr>
+    <td><code>ros_common</code></td>
+    <td><pre style="white-space: pre-wrap; margin: 0;"><code>[EN] Observer, vessel and trip data shared across fishing gears.
+[FR] Données sur les observateurs, les navires et les marées communes à tous les engins de pêche.</code></pre></td>
+  </tr></tbody>
+</table>
+
+### 3.2 Describe a table
+
+In `tables_description.csv`, explain what one row in `observation_dataset` represents.
+
+<table class="table">
+  <thead><tr><th scope="col">schema</th><th scope="col">table</th><th scope="col">description</th></tr></thead>
+  <tbody><tr>
+    <td><code>ros_common</code></td>
+    <td><code>observation_dataset</code></td>
+    <td><pre style="white-space: pre-wrap; margin: 0;"><code>[EN] One observation dataset submitted to the Regional Observer Scheme.
+[FR] Un jeu de données d’observation transmis au Mécanisme régional d’observateurs.</code></pre></td>
+  </tr></tbody>
+</table>
+
+### 3.3 Describe a column
+
+In `tables_columns.csv`, explain what the `id` column identifies.
+
+<table class="table">
+  <thead><tr><th scope="col">schema</th><th scope="col">table</th><th scope="col">column</th><th scope="col">description</th></tr></thead>
+  <tbody><tr>
+    <td><code>ros_common</code></td>
+    <td><code>observation_dataset</code></td>
+    <td><code>id</code></td>
+    <td><pre style="white-space: pre-wrap; margin: 0;"><code>[EN] Unique identifier of the observation dataset.
+[FR] Identifiant unique du jeu de données d’observation.</code></pre></td>
+  </tr></tbody>
+</table>
+
+Save all three files before previewing the SQL.
+
+## 4. Preview the SQL comments
+
+> Check what PostgreSQL will receive before making any changes.
+
+Generate the SQL statements from the edited CSV files.
+
+```{r preview, eval=FALSE}
+comments_sql <- ros_apply_comments()
+```
+
+Display the statements in the R console.
+
+```{r display-sql, eval=FALSE}
+cat(
+  comments_sql,
+  sep = "\n"
+)
+```
+
+The preview includes every nonempty description, even if it has not changed. Look for the three bilingual comments you just edited.
+
+```sql
+COMMENT ON SCHEMA "ros_common" IS '[EN] Observer, vessel and trip data shared across fishing gears.
+[FR] Données sur les observateurs, les navires et les marées communes à tous les engins de pêche.';
+COMMENT ON TABLE "ros_common"."observation_dataset" IS '[EN] One observation dataset submitted to the Regional Observer Scheme.
+[FR] Un jeu de données d’observation transmis au Mécanisme régional d’observateurs.';
+COMMENT ON COLUMN "ros_common"."observation_dataset"."id" IS '[EN] Unique identifier of the observation dataset.
+[FR] Identifiant unique du jeu de données d’observation.';
+```
+
+To keep a copy of the SQL, save it under `output/sql/`.
+
+```{r save-sql, eval=FALSE}
+sql_file <- ros_save_comments_sql(
+  comments_sql = comments_sql
+)
+```
+
+Display the path to the saved file.
+
+```{r display-path, eval=FALSE}
+sql_file
+```
+
+## 5. Apply the reviewed comments
+
+> Update the descriptions in PostgreSQL in one transaction.
+
+Leave the CSV files unchanged after the preview. The following call reads them again and applies the comments to the database in `ros-db.yaml`.
+
+```{r apply, eval=FALSE}
+ros_apply_comments(
+  apply = TRUE
+)
+```
+
+## What’s next?
+
+Use the saved CSV files in [Guide 02 - Generate ROS database documentation](https://ultreia-io.github.io/ros.db.atlas/articles/guide-02-generate-database-documentation.html).

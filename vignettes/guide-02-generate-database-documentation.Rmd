@@ -1,0 +1,91 @@
+---
+title: "Guide 02 - Generate ROS database documentation"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Guide 02 - Generate ROS database documentation}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+> Turn the ROS 4.0.0 metadata into a single HTML report, then choose which fishing gears need a dependency graph.
+
+In calls to `ros.db.atlas` functions, the examples name each argument so you can see what it controls. In your own code, you can usually omit these names when you pass the arguments in the order shown.
+
+## 0. Prerequisites
+
+- Install `ros.db.atlas` (see [Installation](https://ultreia-io.github.io/ros.db.atlas/#installation)), `rmarkdown` and Pandoc.
+- Start R in the directory containing `models/4.0.0/` from [Guide 01 - Document the ROS database](https://ultreia-io.github.io/ros.db.atlas/articles/guide-01-document-a-database.html). You can also use the [saved ROS metadata](https://github.com/ultreia-io/ros.db.atlas/tree/develop/models/4.0.0) from a local copy of the repository.
+
+The report reads the CSV files directly. You can work offline without a PostgreSQL connection.
+
+## 1. Generate the complete report
+
+> Browse all ROS tables and the code lists they use in one page.
+
+Load the package.
+
+```{r load-package, eval=FALSE}
+library(ros.db.atlas)
+```
+
+Generate the report and the four gear graphs from the saved metadata.
+
+```{r generate, eval=FALSE}
+ros_generate_documentation()
+```
+
+The report includes a code list only if a foreign key in a `ros_*` table points directly to that `refs_*` table. A reference from another code list alone does not qualify. The five CSV files remain unchanged.
+
+By default, `ros_generate_documentation()` reads the CSV files from `models/4.0.0/` and writes the report and graphs to `output/model/4.0.0/`. You can choose either directory independently.
+
+- Set `input_directory` to the folder containing the five CSV files from Guide 01.
+- Set `output_directory` to the folder where you want to create `index.html` and the graphs.
+
+With the defaults, the main files are organised as follows.
+
+```text
+output/
+└── model/
+    └── 4.0.0/
+        ├── index.html
+        ├── ROS_database_dependencies_ros_gn.html
+        ├── ROS_database_dependencies_ros_ll.html
+        ├── ROS_database_dependencies_ros_pl.html
+        ├── ROS_database_dependencies_ros_ps.html
+        └── graph-assets/
+```
+
+## 2. Explore a gear graph
+
+> Follow the links between gear tables and shared ROS tables.
+
+1. Open `output/model/4.0.0/index.html` in a browser.
+2. Find the longline schema (`ros_ll`) in the table of contents and select **Dependency graph**.
+3. Open the graph and follow the links from `ros_common.observation_dataset` to the related tables.
+
+Each gear graph includes related tables from `ros_common` and `ros_meta`. In the report, use the foreign keys to find tables that a table references and the usages to see which tables refer to it.
+
+## 3. Choose the graphs to include
+
+> Keep the full report and focus the graphs on longline and purse seine.
+
+Run the generator again with the two schema names.
+
+```{r select-graphs, eval=FALSE}
+ros_generate_documentation(
+  graph_schemas = c(
+    "ros_ll",
+    "ros_ps"
+  )
+)
+```
+
+Open `index.html` again. The tables in the report stay the same. Only `ros_ll` and `ros_ps` have a **Dependency graph** entry. This run replaces the report and removes the other two graph files.
+
+To generate just the tabular report, pass `character()` to `graph_schemas`.
+
+## 4. Share the documentation
+
+> Give readers a copy they can browse offline.
+
+Copy the entire `output/model/4.0.0/` directory, including the supporting files and `graph-assets/`. Ask readers to open `index.html`. Links to the official IOTC code lists require an internet connection.

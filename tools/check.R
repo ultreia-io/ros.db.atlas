@@ -18,8 +18,9 @@ package_archive <- paste0(package_description[1L, "Package"], "_",
 # Share the CRAN mirror configuration with CI without disabling any checks.
 Sys.setenv(R_CHECK_ENVIRON = normalizePath("tools/check.Renviron", winslash = "/"))
 
-# Generate documentation before creating the package archive.
+# Generate documentation and run the package tests.
 roxygen2::roxygenise()
+testthat::test_local()
 
 # Build the source archive in build/, restoring the package root afterwards.
 dir.create("build", showWarnings = FALSE)
@@ -33,8 +34,5 @@ local({
 run_command(r_executable, c("CMD", "check", "--as-cran", "--output=build",
   shQuote(file.path("build", package_archive))))
 
-# Prepare website downloads after successful package checks.
-run_command(rscript_executable, "tools/prepare-site-assets.R")
-
-# Build the website with standard pkgdown.
-run_command(rscript_executable, c("-e", shQuote("pkgdown::build_site()")))
+# Build the website and publish the public help topics.
+run_command(rscript_executable, "tools/build-site.R")

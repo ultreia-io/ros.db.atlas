@@ -2,17 +2,17 @@
 % Please edit documentation in R/ros.db.atlas-package.R
 \name{ROS_SCHEMAS}
 \alias{ROS_SCHEMAS}
-\title{Schemas included in each ROS report domain}
+\title{Schemas in the ROS database report}
 \format{
-Named list of character vectors: ALL, LL, PS, PL, GN and CODE_LIST.
+A list of two character vectors. \code{ALL} contains the shared and
+fishing gear schemas. \code{CODE_LIST} contains the reference schemas.
 }
 \usage{
 ROS_SCHEMAS
 }
 \description{
-ALL includes every ROS gear. LL, PS, PL and GN include shared schemas and their own gear.
-CODE_LIST lists the reference schemas added to every domain model.
+Schemas in the ROS database report
 }
 \examples{
-ROS_SCHEMAS$LL
+ROS_SCHEMAS$ALL
 }
