@@ -1,54 +1,9 @@
-#' Read the password environment-variable name
-#'
-#' Read the local YAML configuration without resolving its !env password value.
-#'
-#' Configure password as !env VARIABLE_NAME. This function does not retrieve a password.
-#'
-#' @param config_file YAML connection file; defaults to ros-db.yaml in the working directory.
-#' @return The character scalar naming the password environment variable.
-#' @export
-ros_password_variable <- function(config_file = "ros-db.yaml") {
-  config <- yaml::read_yaml(config_file, handlers = list(env = identity))
-  variable <- config$password
-  if (!is.character(variable) || length(variable) != 1L ||
-      !grepl("^[A-Za-z_][A-Za-z0-9_]*$", variable)) {
-    stop("Configure the YAML password as !env followed by an environment variable name.")
-  }
-  variable
-}
-
-#' Set the database password for the current R session
-#'
-#' Prompt securely and set the variable named by the YAML connection configuration.
-#'
-#' The password is not saved to a file or persistent keyring. It remains in this R process
-#' until Sys.unsetenv(ros_password_variable(config_file)) or session termination.
-#' Cancellation or an empty response raises an error without changing the variable.
-#'
-#' @param config_file YAML connection file; defaults to ros-db.yaml.
-#' @param prompt Optional function accepting a prompt label and returning one password string.
-#' NULL uses askpass::askpass(); supplying a function allows a custom password prompt.
-#' @return TRUE invisibly after setting the environment variable.
-#' @export
-ros_set_password <- function(config_file = "ros-db.yaml", prompt = NULL) {
-  variable <- ros_password_variable(config_file)
-  if (is.null(prompt)) {
-    if (!requireNamespace("askpass", quietly = TRUE)) stop("Install askpass to use the secure password prompt.")
-    prompt <- askpass::askpass
-  }
-  password <- prompt("ROS database password")
-  if (is.null(password)) stop("Password entry cancelled.")
-  if (length(password) != 1L || is.na(password) || !nzchar(password)) stop("The password must not be empty.")
-  do.call(Sys.setenv, setNames(list(password), variable))
-  invisible(TRUE)
-}
-
 #' Open a PostgreSQL connection with an explicit transaction policy
 #'
-#' Use db.tools to resolve YAML !env values and create an RPostgres connection.
-#'
-#' Set the password in the session before connecting. The connection is closed if setting
-#' the transaction policy fails. This function never stores the password.
+#' [db.tools::db_connect_from_yaml()] opens the connection and resolves YAML
+#' `!env` entries. If a referenced variable is unset or empty, db.tools prompts
+#' for its value and reuses the answer for the rest of the R session.
+#' The connection is closed if setting the transaction policy fails.
 #'
 #' @param config_file YAML connection file; defaults to ros-db.yaml.
 #' @param read_only Logical scalar; TRUE by default. FALSE explicitly permits database writes.
@@ -58,7 +13,11 @@ connect_to_ros <- function(config_file = "ros-db.yaml", read_only = TRUE) {
   if (!is.logical(read_only) || length(read_only) != 1L || is.na(read_only)) {
     stop("read_only must be TRUE or FALSE.")
   }
-  connection <- db.tools::db_connect_from_yaml(RPostgres::Postgres(), config_file)
+  connection <- db.tools::db_connect_from_yaml(
+    drv = RPostgres::Postgres(),
+    config_file = config_file,
+    prompt = TRUE
+  )
   tryCatch({
     DBI::dbExecute(connection, paste("SET default_transaction_read_only =", if (read_only) "on" else "off"))
     connection
@@ -73,20 +32,22 @@ connect_to_ros <- function(config_file = "ros-db.yaml", read_only = TRUE) {
 #' Read PostgreSQL catalog metadata for the configured ROS and reference schemas.
 #'
 #' Uses a managed read-only connection and never modifies database data or comments.
-#' Writes or replaces the five metadata CSV files and dependencies.csv in models/4.0.0.
+#' Writes or replaces the five metadata CSV files in `output_directory`.
 #' Apply edited CSV descriptions before re-extracting, because extraction overwrites them.
 #'
-#' @param config_file YAML connection file; defaults to ros-db.yaml. Set its password first.
+#' @param config_file YAML connection file; defaults to ros-db.yaml.
+#' @param output_directory Directory in which to write the five CSV files.
+#'   Defaults to [DB_METADATA_DIRECTORY]. The directory is created if needed.
 #' @return The five-component extracted metadata list invisibly.
 #' @export
-ros_extract_metadata <- function(config_file = "ros-db.yaml") {
+ros_extract_metadata <- function(config_file = "ros-db.yaml",
+                                 output_directory = DB_METADATA_DIRECTORY) {
   if (!requireNamespace("RPostgres", quietly = TRUE)) stop("Install RPostgres to extract metadata.")
   metadata <- db.atlas::extract_schema_metadata(
     unique(c(ROS_SCHEMAS$ALL, ROS_SCHEMAS$CODE_LIST)),
     function() connect_to_ros(config_file)
   )
-  db.atlas::write_metadata(metadata, DB_METADATA_DIRECTORY)
-  ros_db_generate_shell_dependencies()
+  db.atlas::write_metadata(metadata, output_directory)
   invisible(metadata)
 }
 
@@ -101,14 +62,15 @@ ros_extract_metadata <- function(config_file = "ros-db.yaml") {
 #' @param apply Logical scalar. FALSE returns SQL using a read-only connection;
 #' TRUE executes all generated statements in one transaction using a writable connection.
 #' @param config_file YAML connection file; defaults to ros-db.yaml.
-#' @param root_directory Metadata CSV directory; defaults to models/4.0.0.
+#' @param input_directory Directory containing the five metadata CSV files.
+#'   Defaults to [DB_METADATA_DIRECTORY].
 #' @return A character vector of generated SQL statements, also returned when applied.
 #' @export
 ros_apply_comments <- function(apply = FALSE, config_file = "ros-db.yaml",
-                               root_directory = DB_METADATA_DIRECTORY) {
+                               input_directory = DB_METADATA_DIRECTORY) {
   if (!is.logical(apply) || length(apply) != 1L || is.na(apply)) stop("apply must be TRUE or FALSE.")
   db.atlas::apply_metadata_comments(
-    root_directory,
+    input_directory,
     function() connect_to_ros(config_file, read_only = !apply),
     apply = apply
   )
